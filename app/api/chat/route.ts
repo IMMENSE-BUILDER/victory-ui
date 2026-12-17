@@ -15,20 +15,15 @@ import {
 /**
  * The chat runtime every agent template talks to.
  *
- * This file is the contract the starter's chat screen installs against, and
+ * This file is the contract the starter's chat screen uses, and
  * the one any later live chat screen should share: UI ships separately and
  * assumes exactly three things — a POST endpoint at `/api/chat`, an AI SDK
  * UI-message stream coming back, and the env vars below. Nothing else. Keep
  * that contract narrow; anything a screen needs beyond it becomes a reason
  * for it to not be portable.
  *
- * The CLI skips files that already exist, so installing anything else that
- * ships this file into a project that already has it keeps the customised
- * version rather than clobbering it. That is the desired behaviour, with one
- * consequence worth knowing: if this file gains a capability later (tool
- * calls, say) an older copy will NOT be replaced, and a newer template will
- * run against a stale backend. `RUNTIME_CONTRACT` is the version marker for
- * detecting that.
+ * When copying this route into another app, compare existing customizations
+ * before replacing it. `RUNTIME_CONTRACT` identifies the contract version.
  *
  * Bring your own key. The simplest form is one variable, and the provider is
  * read off the key's own prefix:

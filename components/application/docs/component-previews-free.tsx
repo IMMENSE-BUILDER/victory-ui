@@ -974,7 +974,7 @@ export const FREE_COMPONENT_PREVIEWS: Partial<Record<PreviewHref, () => React.Re
       <div className="w-full max-w-[260px]">
         <Announcement
           title="Two new components"
-          description="Carousel and Input OTP are installable through the CLI today."
+          description="Carousel and Input OTP are available in the component catalog."
           actionLabel="See what's new"
           dismissible
         />

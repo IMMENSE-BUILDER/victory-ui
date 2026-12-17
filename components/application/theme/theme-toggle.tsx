@@ -267,7 +267,7 @@ export function ThemeToggle({
           small && "gap-0.5 p-0.5",
           glass
             ? // No track of its own: the host supplies the surface. A fill
-              // here would paint over it. Kept registry-safe — this component
+              // here would paint over it. Kept self-contained — this component
               // never imports the landing page's glass.
               "z-10 bg-transparent"
             : sidebarSurface

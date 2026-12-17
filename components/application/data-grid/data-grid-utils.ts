@@ -1,4 +1,4 @@
-/** Private data helpers bundled with the Data Grid registry item. */
+/** Private data helpers bundled with the Data Grid source. */
 export type GridCell = { rowId: string; columnKey: string };
 export type GridEdit<T> = { rowId: string; key: keyof T; before: T[keyof T]; after: T[keyof T] };
 

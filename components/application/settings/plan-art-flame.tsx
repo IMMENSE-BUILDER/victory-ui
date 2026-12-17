@@ -147,9 +147,7 @@ void main() {
  * Paints the built-in artwork — the three token-coloured blobs — into an
  * offscreen canvas so the shader has something to burn when no `src` is given.
  *
- * Exists so the component animates on its own: a CLI install ships no image,
- * and a static gradient in place of the flame made the packaged component look
- * like a different thing from the one in the templates. Colours are read from
+ * The component can animate without external artwork. Colours are read from
  * the live custom properties rather than hardcoded, so it follows the theme.
  */
 function paintFallbackArt(size: number): HTMLCanvasElement | null {

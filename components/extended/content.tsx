@@ -101,7 +101,7 @@ export function CodeBlock({ title = "publish-bar.tsx" }: { title?: string }) {
 /*  Copy button                                                                */
 /* -------------------------------------------------------------------------- */
 
-export function CopyButton({ value = "npx victory-ui@latest add button", label = "Copy install command" }: { value?: string; label?: string }) {
+export function CopyButton({ value = 'import { Button } from "@/components/base/button/button";', label = "Copy example import" }: { value?: string; label?: string }) {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {

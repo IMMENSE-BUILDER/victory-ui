@@ -14,8 +14,7 @@ import { SOCIAL_PROVIDERS, type SocialProvider } from "@/components/base/social-
 import { useTemplateCopy } from "@/components/foundations/template-copy/template-copy";
 import { cx } from "@/utils/cx";
 
-// Re-exported so `media` has a batteries-included option and the registry
-// installs it alongside the card. Nothing here imports it otherwise.
+// Re-export an optional carousel for the media slot.
 export {
   AuthMediaCarousel,
   type AuthMediaSlide,

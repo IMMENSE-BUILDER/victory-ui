@@ -40,9 +40,7 @@ import { cx } from "@/utils/cx";
  */
 export const STARTER_SITE_PREFIX = "/templates/chat-starter";
 
-// Re-exported so the catalogue ships with the shell; the starter's pages are
-// copied into the public repo by path and can only import what a registry
-// item carries.
+// Re-export the catalogue alongside the shell for the starter pages.
 export { ComponentsCatalog } from "@/components/application/app-shell/components-catalog";
 
 /** "" in a deployed starter. */

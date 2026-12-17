@@ -114,15 +114,15 @@ function StoredFileIcon({ kind }: { kind: FileKind }) {
   if (dark) {
     return localize((
       <>
-        {/* eslint-disable-next-line @next/next/no-img-element -- decorative registry-packaged SVG */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- decorative local SVG */}
         <img src={light} alt="" className="theme-asset-light size-6 shrink-0 object-contain" />
-        {/* eslint-disable-next-line @next/next/no-img-element -- decorative registry-packaged SVG */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- decorative local SVG */}
         <img src={dark} alt="" className="theme-asset-dark size-6 shrink-0 object-contain" />
       </>
     ));
   }
 
-  // eslint-disable-next-line @next/next/no-img-element -- decorative registry-packaged SVG
+  // eslint-disable-next-line @next/next/no-img-element -- decorative local SVG
   return localize(<img src={light} alt="" className="size-6 shrink-0 object-contain" />);
 }
 

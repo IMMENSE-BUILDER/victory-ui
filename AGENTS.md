@@ -3,12 +3,12 @@ Design rules for coding agents.
 <!-- victory:rules:start -->
 # Design rules
 
-This project uses Victory UI (React + Tailwind CSS v4, source-owned components under `components/`). These rules always apply when writing UI code. MCP tools are on demand; these rules are not optional context.
+This project uses Victory UI (React + Tailwind CSS v4, source-owned components under `components/`). These rules always apply when writing UI code.
 
 ## Components first
 
 - Before hand-building any UI element, check for an installed Victory UI component under `components/base/` and `components/application/`, and prefer it.
-- Missing a component? Install it (Victory UI MCP `install_components`, or `npx victory-ui@latest add <name>`) instead of writing a lookalike.
+- If the current project lacks a component, look for it in the source catalog and copy it with its local dependencies rather than writing a lookalike.
 - Import through the `@/` alias, e.g. `import { Button } from "@/components/base/buttons/button"`.
 
 ## Color: semantic tokens only
@@ -43,7 +43,7 @@ This project uses Victory UI (React + Tailwind CSS v4, source-owned components u
 - Form components build on `react-aria-components`; extend the installed Victory UI form components rather than raw `<input>`/`<select>`.
 - Focus states: `outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring`.
 
-When unsure about a token, a component's API, or working example code, ask the Victory UI MCP server: `get_theme`, `get_component`, `get_usage_examples`.
+For tokens, component APIs and examples, read the local styles, component source and catalog previews.
 <!-- victory:rules:end -->
 
 ## Accent discipline
