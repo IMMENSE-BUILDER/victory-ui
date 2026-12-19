@@ -14,16 +14,15 @@ Victory UI is a React design system for agentic interfaces: the parts an AI prod
 ## What's in this repository
 
 - The 44 base items as source: base components, application blocks, tokens and type scale. The catalogue is below.
-- The extended library: 500 project-owned components in 49 families at `/library`, built on the same tokens and type scale and kept in `components/extended`. Open a family to use the real component.
+- The extended library: 1,000 project-owned components at `/library`, built on the same tokens and type scale and kept in `components/extended`. Open a family to use the real component.
 - The app: a chat at `/`, a dashboard with the two free charts, and sign-in and sign-up screens, all built from the components in this repository. Chat history stays in the visitor's browser. No database.
 - `app/api/chat/route.ts`, which reads your key server-side and streams replies. The key never reaches the browser.
 
 ## Upstream credit
 
-The **44 base items** in `/catalog` — `components/base`, `components/application` and
-`components/foundations` — are adapted from [BoardUI](https://github.com/BoardUI/boardui),
-Copyright (c) 2026 Mertcan Dundar Esmergul, under the MIT License. The 500-component
-extended library in `/library`, and everything else in Victory UI, is original to this project.
+Victory UI includes adapted and matching [BoardUI](https://github.com/BoardUI/boardui)
+code and assets, including parts of the base catalog and shared utilities.
+[NOTICE](NOTICE) preserves the upstream BoardUI MIT notice.
 
 ## Bring your own key
 
@@ -53,22 +52,22 @@ npm run dev
 
 ## Extended library
 
-`/library` is a project-owned library of **500 components in 49 families**, separate from the base catalog. It follows the same semantic tokens, composite type scale, focus treatment and reduced-motion rules as the base set.
+`/library` is a project-owned library of **1,000 components in six chapters**, separate from the base catalog. It follows the same semantic tokens, composite type scale, focus treatment and reduced-motion rules as the base set.
 
 - Browse six chapters — Foundations, Data, Media, Workspace, Business, Domains — then open a family to use its live specimens.
-- Search names and descriptions across all 500 without mounting every demo at once.
-- Source lives in `components/extended`, one file per family, with `*_SECTION` exports aggregated by `index.ts`.
+- Search names and descriptions across all 1,000 from metadata. Opening a family loads its live demos on demand.
+- Source lives in `components/extended`, one file per family, with `*_SECTION` exports assigned to a chapter in `chapters.json`. See the [1,000-specimen milestone](components/extended/GOAL-1000.md).
 - `components/extended/README.md` covers the conventions and how to add a family.
-- Every specimen has a corner **Copy code** button that copies its own source verbatim, generated into `public/sources` by `npm run sources:extended` (also runs on `prebuild`).
-- Verify with `npx tsc --noEmit --incremental false` and `node scripts/check-extended.mjs`.
+- Every specimen has a corner **Copy code** button. It copies the component with the imports and same-file declarations it needs. Run `npm run sources:extended` to regenerate the index, loader map and Copy code files in `public/sources`; builds also regenerate them.
+- Verify with `npm run typecheck`, `npm run check:extended`, and `npm run check:sources`. The last check compiles every actual clipboard payload as a separate TSX module.
 
 ## Use components in another project
 
 Start from a working example in `/catalog` (base components) or `/library` (extended specimens).
 
 - For a base component, copy its file from [components/base](components/base) or [components/application](components/application).
-- For an extended specimen, the **Copy code** button provides its source. The complete [family file](components/extended) is the reference if the specimen uses shared constants, helpers or types.
-- Follow the imports: copy the referenced [foundations](components/foundations), [utilities](utils), local types and any assets you need. Match the `@/` alias or adjust the imports for your project.
+- Paste an extended specimen from **Copy code** into its own `.tsx` module. The snippet includes the same-file constants, helpers and types it uses; see the [family file](components/extended) for context.
+- Follow the imports: copy the referenced [foundations](components/foundations), [base components](components/base), [utilities](utils) and any assets you need. Match the `@/` alias or adjust the imports for your project.
 - Include the required npm dependencies listed in [package.json](package.json). The styling expects Tailwind CSS v4 and the [global styles, theme tokens and type scale](styles). Check compilation and render the component in your app.
 
 ## RTL Support

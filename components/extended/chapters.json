@@ -1,0 +1,137 @@
+[
+  {
+    "id": "foundations",
+    "title": "Foundations",
+    "sectionIds": [
+      "inputs",
+      "selection",
+      "forms",
+      "temporal",
+      "onboarding",
+      "feedback",
+      "errors",
+      "navigation",
+      "mobile",
+      "surfaces",
+      "structure",
+      "nav-patterns",
+      "access-interactions",
+      "recovery-feedback",
+      "validation-workflows",
+      "composed-form-fields",
+      "interface-transitions",
+      "context-surfaces",
+      "sample-segmentation",
+      "preference-workflows",
+      "accessible-preferences"
+    ]
+  },
+  {
+    "id": "data",
+    "title": "Data",
+    "sectionIds": [
+      "data",
+      "tables",
+      "charts",
+      "analytics",
+      "ingest-workbench",
+      "record-reconciliation",
+      "data-export-kits",
+      "table-operations",
+      "data-safety-checks",
+      "comparative-metrics",
+      "distribution-lab",
+      "lane-b-trend-analysis",
+      "relationship-explorer",
+      "timing-patterns"
+    ]
+  },
+  {
+    "id": "media",
+    "title": "Media",
+    "sectionIds": [
+      "media",
+      "music",
+      "content",
+      "news",
+      "creator",
+      "editor",
+      "mix-engineers-notes",
+      "film-bench",
+      "edition-workshop",
+      "motion-drafting",
+      "art-proofroom"
+    ]
+  },
+  {
+    "id": "workspace",
+    "title": "Workspace",
+    "sectionIds": [
+      "files",
+      "inbox",
+      "support",
+      "collaboration",
+      "ai",
+      "automation",
+      "work-run-control",
+      "lane-b-project-delivery",
+      "work-run-recovery",
+      "work-evaluation",
+      "work-tool-governance",
+      "work-evidence",
+      "work-prompt-release",
+      "work-incident-triage",
+      "work-execution-inputs",
+      "work-usage-quality",
+      "work-audit-records",
+      "lane-b-call-studio",
+      "lane-b-document-workflow",
+      "lane-b-team-review",
+      "lane-b-team-scheduling"
+    ]
+  },
+  {
+    "id": "business",
+    "title": "Business",
+    "sectionIds": [
+      "commerce",
+      "finance",
+      "billing",
+      "crypto",
+      "food",
+      "social",
+      "security",
+      "system",
+      "devtools",
+      "devices",
+      "account-fieldbook",
+      "campaign-letterpress",
+      "customer-milestones",
+      "billing-operations",
+      "procurement-operations",
+      "finance-review-tools",
+      "compliance-workbench"
+    ]
+  },
+  {
+    "id": "domains",
+    "title": "Domains",
+    "sectionIds": [
+      "health",
+      "fitness",
+      "games",
+      "learning",
+      "travel",
+      "weather",
+      "maps",
+      "logistics",
+      "recruiting",
+      "realestate",
+      "legal",
+      "public-services",
+      "museum-floorbook",
+      "textile-loft",
+      "theatre-promptbook"
+    ]
+  }
+]

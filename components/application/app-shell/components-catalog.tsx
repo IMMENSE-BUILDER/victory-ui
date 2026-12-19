@@ -10,6 +10,7 @@ import {
 } from "@/components/application/docs/component-previews-free";
 import type { PreviewHref } from "@/components/application/docs/component-preview-hrefs";
 import { ShowcaseCard } from "@/components/application/docs/showcase-card";
+import { EXTENDED_COUNT } from "@/components/extended/stats.generated";
 import { cx } from "@/utils/cx";
 
 /**
@@ -37,7 +38,7 @@ export function ComponentsCatalog() {
     <div className="flex w-full flex-col gap-10">
       <p className="max-w-2xl text-body-regular text-text-secondary">
         All {total} items below are in this project as source. Each card renders the real
-        component — no screenshots, no remote assets. The Library adds 500 more.
+        component — no screenshots, no remote assets. The Library adds {EXTENDED_COUNT.toLocaleString("en-US")} more.
       </p>
 
       {sections.map((section) => (

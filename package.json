@@ -9,6 +9,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "check:extended": "node scripts/check-extended.mjs",
+    "check:sources": "node scripts/check-extended-sources.mjs",
     "sources:extended": "node scripts/generate-extended-sources.mjs"
   },
   "dependencies": {

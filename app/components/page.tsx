@@ -8,7 +8,7 @@ import {
   ComponentsCatalog,
   useStarterBase,
 } from "@/components/application/app-shell/app-shell";
-import { EXTENDED_COUNT, EXTENDED_SECTIONS } from "@/components/extended";
+import { EXTENDED_COUNT, EXTENDED_FAMILY_COUNT } from "@/components/extended/stats.generated";
 
 /** The starter's catalogue page: every component and block, linking out. */
 export default function ComponentsPage() {
@@ -28,9 +28,9 @@ export default function ComponentsPage() {
           <RiApps2Line className="size-5" aria-hidden />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-medium text-text-primary">{EXTENDED_COUNT} more components, built here</span>
+          <span className="text-body-medium text-text-primary">{EXTENDED_COUNT.toLocaleString("en-US")} more components, built here</span>
           <span className="text-body-regular text-text-secondary">
-            The extended library: {EXTENDED_SECTIONS.length} families, from inputs and tables to
+            The extended library: {EXTENDED_FAMILY_COUNT} families, from inputs and tables to
             charts, AI and commerce.
           </span>
         </span>

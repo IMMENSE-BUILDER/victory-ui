@@ -14,14 +14,14 @@ import {
   EXTENDED_CHAPTERS,
   EXTENDED_COUNT,
   EXTENDED_SECTIONS,
+  type ExtendedSection,
 } from "@/components/extended";
+import { loadExtendedFamily } from "@/components/extended/load-family";
 import { cx } from "@/utils/cx";
 
 /**
- * The extended library, at 500 specimens. The index leads with families, not
- * 500 mounted demos: choose a chapter, open a family, then use the real
- * component. Search returns names and descriptions that jump into the family,
- * so the page stays fast while the library keeps growing.
+ * The index and search use metadata only. Opening a family loads its live demos
+ * in a separate chunk; source text is still fetched only on Copy code.
  */
 
 const sectionById = new Map(EXTENDED_SECTIONS.map((section) => [section.id, section]));
@@ -47,14 +47,37 @@ const chapterCount = (chapterId: string) =>
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring";
+const formatCount = (count: number) => count.toLocaleString("en-US");
+
+type FamilyPreview =
+  | { id: string; attempt: number; status: "ready"; section: ExtendedSection }
+  | { id: string; attempt: number; status: "error" };
 
 export default function LibraryPage() {
   const [query, setQuery] = useState("");
   const [chapterId, setChapterId] = useState("all");
   const [familyId, setFamilyId] = useState("all");
+  const [attempt, setAttempt] = useState(0);
+  const [preview, setPreview] = useState<FamilyPreview | null>(null);
 
   const family = familyId === "all" ? null : sectionById.get(familyId) ?? null;
   const chapter = family ? chapterBySection.get(family.id) : chapterById.get(chapterId);
+  const activePreview = preview?.id === familyId && preview.attempt === attempt ? preview : null;
+
+  useEffect(() => {
+    if (!family) return;
+    const id = family.id;
+    let current = true;
+    void loadExtendedFamily(id).then(
+      (section) => {
+        if (current) setPreview({ id, attempt, status: "ready", section });
+      },
+      () => {
+        if (current) setPreview({ id, attempt, status: "error" });
+      },
+    );
+    return () => { current = false; };
+  }, [family, attempt]);
 
   const openFamily = (id: string) => {
     const section = sectionById.get(id);
@@ -125,7 +148,7 @@ export default function LibraryPage() {
     ? `${resultCount} ${resultCount === 1 ? "match" : "matches"}`
     : family
       ? `${family.entries.length} components`
-      : `${EXTENDED_SECTIONS.length} families · ${EXTENDED_COUNT} components`;
+      : `${EXTENDED_SECTIONS.length} families · ${formatCount(EXTENDED_COUNT)} components`;
 
   const showIndex = !results && !family;
   const showFamily = !results && Boolean(family);
@@ -142,7 +165,7 @@ export default function LibraryPage() {
       <div className="flex w-full flex-col gap-4">
         <div className="flex max-w-2xl flex-col gap-1">
           <p className="text-body-regular text-text-secondary">
-            {EXTENDED_COUNT} components in {EXTENDED_SECTIONS.length} families. Browse by family,
+            {formatCount(EXTENDED_COUNT)} components in {EXTENDED_SECTIONS.length} families. Browse by family,
             search every specimen, and open a family to use the real component — open a menu, type
             in a field, dismiss a toast.
           </p>
@@ -225,7 +248,7 @@ export default function LibraryPage() {
                     )}
                   >
                     {item.title}
-                    <span className="text-caption-2-regular tabular-nums">{count}</span>
+                    <span className="text-caption-2-regular tabular-nums">{formatCount(count)}</span>
                   </button>
                 );
               })}
@@ -416,34 +439,51 @@ export default function LibraryPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
-              {family.entries.map((entry) => {
-                const Demo = entry.Demo;
-                return (
-                  <article
-                    key={entry.name}
-                    data-entry={entry.name}
-                    className={cx(
-                      "group/entry relative flex min-w-0 flex-col gap-3 border-t border-separator-border pb-6 pt-8",
-                      entry.wide && "sm:col-span-2",
-                    )}
-                  >
-                    <CopySourceButton
-                      sectionId={family.id}
-                      entryName={entry.name}
-                      className="absolute end-0 top-1 z-20"
-                    />
-                    <div className="flex min-h-[128px] flex-1 items-center justify-center sm:min-h-[168px]">
-                      <Demo />
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <h3 className="text-body-2-semibold text-text-primary">{entry.name}</h3>
-                      <p className="text-caption-1-regular text-text-secondary">{entry.description}</p>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+            {activePreview?.status === "ready" ? (
+              <div className="grid grid-cols-1 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
+                {activePreview.section.entries.map((entry) => {
+                  const Demo = entry.Demo;
+                  return (
+                    <article
+                      key={entry.name}
+                      data-entry={entry.name}
+                      className={cx(
+                        "group/entry relative flex min-w-0 flex-col gap-3 border-t border-separator-border pb-6 pt-8",
+                        entry.wide && "sm:col-span-2",
+                      )}
+                    >
+                      <CopySourceButton
+                        sectionId={family.id}
+                        entryName={entry.name}
+                        className="absolute end-0 top-1 z-20"
+                      />
+                      <div className="flex min-h-[128px] flex-1 items-center justify-center sm:min-h-[168px]">
+                        <Demo />
+                      </div>
+                      <div className="flex flex-col gap-0.5">
+                        <h3 className="text-body-2-semibold text-text-primary">{entry.name}</h3>
+                        <p className="text-caption-1-regular text-text-secondary">{entry.description}</p>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : activePreview?.status === "error" ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border-button-default p-4">
+                <p role="status" className="text-body-2-regular text-text-secondary">Could not load this family's previews.</p>
+                <button
+                  type="button"
+                  onClick={() => setAttempt((value) => value + 1)}
+                  className={cx("rounded-md px-2 py-1 text-body-2-semibold text-text-primary hover:bg-background-secondary-default", focusRing)}
+                >
+                  Retry previews
+                </button>
+              </div>
+            ) : (
+              <p role="status" className="rounded-xl border border-border-button-default p-4 text-body-2-regular text-text-secondary">
+                Loading previews…
+              </p>
+            )}
 
             <button
               type="button"

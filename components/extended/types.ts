@@ -21,3 +21,14 @@ export type ExtendedSection = {
   file: string;
   entries: ExtendedEntry[];
 };
+
+/** Search and navigation data; excludes live components. */
+export type ExtendedFamily = Omit<ExtendedSection, "entries"> & {
+  entries: readonly Pick<ExtendedEntry, "name" | "description">[];
+};
+
+export type ExtendedChapter = {
+  id: string;
+  title: string;
+  sectionIds: readonly string[];
+};

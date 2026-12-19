@@ -60,21 +60,21 @@ Blue is the action colour, not the interface colour. Per view:
 
 ## Extended library
 
-`components/extended` is project-owned, not Victory UI. It holds 500 live specimens
-in 49 families, rendered at `/library`, and follows the same tokens, type scale,
+`components/extended` is project-owned, not Victory UI. It holds 1,000 live specimens
+across six chapters, rendered at `/library`, and follows the same tokens, type scale,
 focus treatment and reduced-motion rules as the base set.
 
-- Read `components/extended/GOAL-500.md` before adding or changing a family.
-- One family is one file with one `*_SECTION` export of twelve entries.
-- `index.ts` owns `EXTENDED_SECTIONS`, `EXTENDED_COUNT` and `EXTENDED_CHAPTERS`;
-  do not hardcode totals in pages.
-- Verify with `npx tsc --noEmit --incremental false` and
-  `node scripts/check-extended.mjs`. The checker enforces unique names and ids,
-  defined demos, mounted sections and chapter coverage.
-- Every specimen shows a corner copy button. Its text comes from
-  `scripts/generate-extended-sources.mjs` → `public/sources/<id>.json`
-  (preamble + per-entry source, copied verbatim). Rerun it, or run a build,
-  after editing any family file.
+- Read `components/extended/GOAL-1000.md` before adding or changing a family.
+- One family is one file with one `*_SECTION` export and at most twelve entries.
+- Assign each family to exactly one chapter in `components/extended/chapters.json`.
+  The search index, counts and deferred family imports are generated; do not
+  hardcode totals in pages or edit generated files manually.
+- After changing a family, run `npm run sources:extended` and commit its
+  generated catalog and Copy code JSON together. The generator tracks same-file
+  declarations and includes only the imports each demo uses.
+- Run `npm run check:extended`, `npm run typecheck`, and
+  `npm run check:sources` (standalone TSX with documented imports available).
+  Every counted entry needs a distinct, locally usable demo.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

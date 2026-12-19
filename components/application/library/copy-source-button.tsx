@@ -4,15 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RiCheckLine, RiErrorWarningLine, RiFileCopyLine } from "@remixicon/react";
 
 import { cx } from "@/utils/cx";
+import { formatExtendedClipboardSource } from "@/utils/extended-clipboard-source.mjs";
 
 /**
  * Copies one specimen's source, exactly as it ships.
  *
  * The build step (`scripts/generate-extended-sources.mjs`) writes one JSON per
- * family into `public/sources`, holding the file's preamble (imports and shared
- * helpers) plus each component's own declaration. A family's JSON is fetched
- * the first time one of its buttons is used and then kept in memory, so the
- * library page never ships 500 copies of component source.
+ * family into `public/sources`, holding client directives and the component
+ * declarations with the imports and same-file helpers they use. A family's
+ * JSON is fetched on its first copy and then kept in memory, so the library
+ * page never preloads the entire source catalog.
  */
 
 type SourceFile = {
@@ -29,7 +30,8 @@ const cache = new Map<string, Promise<SourceFile>>();
 function loadSource(sectionId: string): Promise<SourceFile> {
   const existing = cache.get(sectionId);
   if (existing) return existing;
-  const request = fetch(`/sources/${sectionId}.json`, { cache: "force-cache" })
+  // Revalidate across page loads so a deployment can fix outdated snippets.
+  const request = fetch(`/sources/${sectionId}.json`, { cache: "no-cache" })
     .then((response) => {
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json() as Promise<SourceFile>;
@@ -96,7 +98,7 @@ export function CopySourceButton({
       const source = await loadSource(sectionId);
       const body = source.entries[entryName];
       if (!body) throw new Error("missing entry");
-      await writeClipboard(`${source.preamble}\n\n${body}`);
+      await writeClipboard(formatExtendedClipboardSource(source.preamble, body));
       settle("copied", 1800);
     } catch {
       settle("error", 2400);

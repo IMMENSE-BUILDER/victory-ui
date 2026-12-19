@@ -1,124 +1,242 @@
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import ts from "typescript";
+import { planExtendedCatalog } from "./extended-catalog.mjs";
 
-/**
- * Extracts per-entry source for the extended library.
- *
- * Every family file declares top-level components as `export function Name(`,
- * with shared imports and helpers above the first one. For each catalogue entry
- * we emit:
- *   - `preamble`: everything above the first component (imports + shared helpers)
- *   - `entries[name]`: the declarations from the previous component's end up to
- *     this component's end, which carries the constants written just above it
- *
- * The library's copy button concatenates the two, so the copied text is the
- * component exactly as it ships, plus the imports and helpers it relies on.
- * No component source is rewritten.
- */
+const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
+const factory = ts.factory;
 
-const DIR = "components/extended";
-const OUT = "public/sources";
+function property(object, name) {
+  return object.properties.find((item) =>
+    item.name && (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) && item.name.text === name
+  );
+}
 
-const files = readdirSync(DIR).filter((file) => file.endsWith(".tsx")).sort();
-mkdirSync(OUT, { recursive: true });
+// Preserve directives and comments, and never reprint a component's body.
+// In particular, a line inside a template literal can look like JSX or a brace.
+function originalText(node, file) {
+  return node.getFullText(file).trim();
+}
 
-const isComponentStart = (line) => /^export function [A-Z][A-Za-z0-9]*\s*\(/.test(line);
-const isBlockEnd = (line) => line === "}";
+function topLevelStatement(node, file) {
+  if (node.getSourceFile() !== file) return undefined;
+  while (node.parent && node.parent !== file) node = node.parent;
+  return node.parent === file ? node : undefined;
+}
 
-let totalEntries = 0;
-const problems = [];
-let bytes = 0;
+function selectedImport(statement, used, file) {
+  const clause = statement.importClause;
+  if (!clause) return originalText(statement, file); // side-effect import
 
-for (const file of files) {
-  const source = readFileSync(join(DIR, file), "utf8");
-  const eol = source.includes("\r\n") ? "\r\n" : "\n";
-  const lines = source.split(/\r?\n/);
+  const { namedBindings } = clause;
+  if (!clause.name && namedBindings && ts.isNamedImports(namedBindings) && !namedBindings.elements.length) {
+    return originalText(statement, file); // import {} can also run a module
+  }
+  if (!used) return undefined;
 
-  const sectionStart = lines.findIndex((line) => /_SECTION:\s*ExtendedSection\s*=\s*\{/.test(line));
-  if (sectionStart === -1) {
-    problems.push(`${file}: no *_SECTION export`);
-    continue;
+  const name = clause.name && used.has(clause) ? clause.name : undefined;
+  let bindings;
+  if (namedBindings && ts.isNamedImports(namedBindings)) {
+    const elements = namedBindings.elements.filter((element) => used.has(element));
+    if (elements.length) bindings = factory.updateNamedImports(namedBindings, elements);
+  } else if (used.has(namedBindings)) {
+    bindings = namedBindings;
+  }
+  if (!name && !bindings) throw new Error(`${file.fileName}: could not retain a referenced import`);
+
+  const selectedClause = factory.updateImportClause(clause, clause.isTypeOnly, name, bindings);
+  const selected = factory.updateImportDeclaration(
+    statement, statement.modifiers, selectedClause, statement.moduleSpecifier, statement.attributes,
+  );
+  return printer.printNode(ts.EmitHint.Unspecified, selected, file).trim();
+}
+
+function collectFamily(file, checker, filename) {
+  const fail = (problem) => { throw new Error(`${filename}: ${problem}`); };
+  const sections = file.statements
+    .filter((statement) => ts.isVariableStatement(statement) &&
+      statement.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword))
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .filter((decl) => ts.isIdentifier(decl.name) && decl.name.text.endsWith("_SECTION"));
+  const section = sections[0]?.initializer;
+  if (sections.length !== 1 || !section || !ts.isObjectLiteralExpression(section)) {
+    fail("expected one exported *_SECTION object");
   }
 
-  const sectionBlock = lines.slice(sectionStart).join("\n");
-  const idMatch = sectionBlock.match(/id:\s*"([a-z0-9-]+)"/);
-  if (!idMatch) {
-    problems.push(`${file}: section id missing`);
-    continue;
-  }
-  const id = idMatch[1];
-
-  // Every top-level component: start line + matching closing brace at column 0.
-  const components = [];
-  for (let i = 0; i < sectionStart; i++) {
-    if (!isComponentStart(lines[i])) continue;
-    const name = lines[i].match(/^export function ([A-Z][A-Za-z0-9]*)/)[1];
-    let end = -1;
-    for (let j = i + 1; j < sectionStart; j++) {
-      if (isBlockEnd(lines[j])) {
-        end = j;
-        break;
+  const checkLiteralShape = (object) => {
+    const keys = new Set();
+    for (const item of object.properties) {
+      if (!item.name || (!ts.isIdentifier(item.name) && !ts.isStringLiteral(item.name))) {
+        fail("catalog objects cannot use spreads or computed keys");
       }
+      if (keys.has(item.name.text)) fail(`duplicate catalog key "${item.name.text}"`);
+      keys.add(item.name.text);
     }
-    if (end === -1) {
-      problems.push(`${file}: ${name} has no closing brace`);
-      continue;
-    }
-    components.push({ name, start: i, end });
-    i = end;
+  };
+  checkLiteralShape(section);
+  const idNode = property(section, "id")?.initializer;
+  const title = property(section, "title")?.initializer;
+  const blurb = property(section, "blurb")?.initializer;
+  const fileNode = property(section, "file")?.initializer;
+  const entriesNode = property(section, "entries")?.initializer;
+  if (!idNode || !ts.isStringLiteral(idNode) || !/^[a-z0-9-]+$/.test(idNode.text)) fail("invalid section id");
+  if (!title || !ts.isStringLiteral(title) || !title.text.trim() ||
+    !blurb || !ts.isStringLiteral(blurb) || !blurb.text.trim()) fail("expected literal family title and description");
+  if (!fileNode || !ts.isStringLiteral(fileNode) || fileNode.text !== filename) fail("section file does not match");
+  if (!entriesNode || !ts.isArrayLiteralExpression(entriesNode) || !entriesNode.elements.length) {
+    fail("expected a non-empty entries array");
   }
 
-  if (components.length === 0) {
-    problems.push(`${file}: no components found`);
-    continue;
+  const directives = [];
+  for (const statement of file.statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break;
+    directives.push(statement);
+  }
+  // File setup must be represented by imports or declarations, not implicit
+  // cross-statement mutations this extractor cannot infer from the demo.
+  for (const statement of file.statements) {
+    if (directives.includes(statement) || ts.isImportDeclaration(statement) ||
+      ts.isImportEqualsDeclaration(statement) || ts.isVariableStatement(statement) ||
+      ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement) ||
+      ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement) ||
+      ts.isEnumDeclaration(statement) || ts.isExportDeclaration(statement)) continue;
+    fail(`unsupported top-level syntax: ${ts.SyntaxKind[statement.kind]}`);
   }
 
-  const preamble = lines.slice(0, components[0].start).join(eol).trimEnd();
+  const sectionStatement = topLevelStatement(sections[0], file);
+  const names = new Map();
+  const demos = new Set();
+  const summaries = [];
+  const entries = new Map();
+  const sourceExports = checker.getExportsOfModule(checker.getSymbolAtLocation(file));
 
-  // Entry name -> Demo component, from the section's entries array.
-  const entriesBlock = sectionBlock.slice(sectionBlock.indexOf("entries:"));
-  const entryMatches = [
-    ...entriesBlock.matchAll(/\{[^{}]*?name:\s*"([^"]+)"[^{}]*?Demo:\s*([A-Z][A-Za-z0-9]+)[^{}]*?\}/g),
-  ];
-
-  const out = { id, file, preamble, entries: {} };
-
-  for (const match of entryMatches) {
-    const [, entryName, demoName] = match;
-    const index = components.findIndex((component) => component.name === demoName);
-    if (index === -1) {
-      problems.push(`${file}: ${entryName} -> ${demoName} not found`);
-      continue;
+  for (const entry of entriesNode.elements) {
+    if (!ts.isObjectLiteralExpression(entry)) fail("each entry must be an object");
+    checkLiteralShape(entry);
+    const name = property(entry, "name")?.initializer;
+    const description = property(entry, "description")?.initializer;
+    const demoProperty = property(entry, "Demo");
+    const demo = demoProperty && (ts.isShorthandPropertyAssignment(demoProperty)
+      ? demoProperty.name
+      : demoProperty.initializer);
+    if (!name || !ts.isStringLiteral(name) || !name.text.trim() || !demo || !ts.isIdentifier(demo)) {
+      fail("each entry needs a literal name and a Demo identifier");
     }
-    const chunkStart = index === 0 ? components[0].start : components[index - 1].end + 1;
-    const code = lines.slice(chunkStart, components[index].end + 1).join(eol).trim();
-    out.entries[entryName] = code;
-    totalEntries += 1;
+    if (!description || !ts.isStringLiteral(description) || !description.text.trim()) {
+      fail(`${name.text}: expected a literal description`);
+    }
+    if (demos.has(demo.text)) fail(`${name.text}: Demo "${demo.text}" is already registered in this family`);
+    demos.add(demo.text);
+    if (names.has(name.text)) fail(`duplicate entry "${name.text}"`);
+    const exported = sourceExports.find((symbol) => symbol.name === demo.text);
+    if (!exported) {
+      fail(`${name.text}: Demo "${demo.text}" must be exported by its family`);
+    }
+
+    const keep = new Set();
+    const pickedImports = new Map();
+    const selectDeclaration = (declaration) => {
+      const statement = topLevelStatement(declaration, file);
+      if (!statement) return;
+      if (statement === sectionStatement) fail(`${name.text}: Demo depends on its catalog registration`);
+      if (ts.isImportDeclaration(statement)) {
+        if (!pickedImports.has(statement)) pickedImports.set(statement, new Set());
+        pickedImports.get(statement).add(declaration);
+        return;
+      }
+      if (keep.has(statement)) return;
+      keep.add(statement);
+      visit(statement);
+    };
+    // Shorthands have both a property symbol and a value symbol; we need the
+    // value. Symbol resolution also avoids mistaking shadowed local names for
+    // dependencies and handles JSX tags, type references and calls alike.
+    const visit = (node) => {
+      if (ts.isIdentifier(node)) {
+        const symbol = ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
+          ? checker.getShorthandAssignmentValueSymbol(node.parent)
+          : checker.getSymbolAtLocation(node);
+        for (const declaration of symbol?.declarations ?? []) selectDeclaration(declaration);
+      }
+      ts.forEachChild(node, visit);
+    };
+
+    visit(demo);
+    if (!keep.size) fail(`${name.text}: Demo "${demo.text}" must be declared in its family`);
+
+    // Keep original statement order (including helpers declared after a demo).
+    const body = file.statements.flatMap((statement) => {
+      if (ts.isImportDeclaration(statement)) {
+        const selected = selectedImport(statement, pickedImports.get(statement), file);
+        return selected ? [selected] : [];
+      }
+      return keep.has(statement) ? [originalText(statement, file)] : [];
+    });
+    // A local named export list is not itself a dependency of the demo.
+    if (exported.flags & ts.SymbolFlags.Alias) body.push(`export { ${demo.text} };`);
+    summaries.push({ name: name.text, description: description.text });
+    names.set(name.text, demo.text);
+    entries.set(name.text, body.join("\n\n"));
   }
 
-  const json = JSON.stringify(out);
-  bytes += Buffer.byteLength(json);
-  writeFileSync(join(OUT, `${id}.json`), json, "utf8");
+  return {
+    names,
+    exportName: sections[0].name.text,
+    metadata: { id: idNode.text, title: title.text, blurb: blurb.text, file: filename, entries: summaries },
+    payload: {
+      id: idNode.text,
+      file: filename,
+      preamble: directives.map((statement) => originalText(statement, file)).join("\n"),
+      entries: Object.fromEntries(entries),
+    },
+  };
 }
 
-// Every catalogue entry must resolve, and every file must emit something.
-const indexSource = readFileSync(join(DIR, "index.ts"), "utf8");
-const exportedSections = [...indexSource.matchAll(/^\s+([A-Z_]+_SECTION),$/gm)].map((m) => m[1]);
-const emitted = readdirSync(OUT).filter((f) => f.endsWith(".json")).length;
-
-console.log(`families: ${files.length}  emitted: ${emitted}  entries: ${totalEntries}`);
-console.log(`payload: ${(bytes / 1024 / 1024).toFixed(2)} MB across ${emitted} files`);
-console.log(`index sections: ${exportedSections.length}`);
-
-if (problems.length) {
-  console.error("\nPROBLEMS:");
-  for (const problem of problems) console.error("  " + problem);
-  process.exit(1);
+export function collectExtendedSources(root = process.cwd()) {
+  const dir = join(root, "components", "extended");
+  const filenames = readdirSync(dir).filter((filename) => filename.endsWith(".tsx")).sort();
+  // The checker is used for local symbol resolution, not dependency type
+  // checking; the separate clipboard test performs a full compiler pass.
+  const paths = filenames.map((filename) => join(dir, filename));
+  const program = ts.createProgram(paths, {
+    jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler, noResolve: true, noLib: true, types: [],
+  });
+  const checker = program.getTypeChecker();
+  const families = new Map();
+  for (const [index, sourcePath] of paths.entries()) {
+    const file = program.getSourceFile(sourcePath);
+    if (!file) throw new Error(`Could not read family: ${sourcePath}`);
+    const [diagnostic] = program.getSyntacticDiagnostics(file);
+    if (diagnostic) {
+      throw new Error(`${filenames[index]}: ${ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n")}`);
+    }
+    const family = collectFamily(file, checker, filenames[index]);
+    if (families.has(family.payload.id)) throw new Error(`Duplicate section id: ${family.payload.id}`);
+    families.set(family.payload.id, family);
+  }
+  if (!families.size) throw new Error("No extended source families found");
+  return families;
 }
 
-if (emitted !== files.length) {
-  console.error(`\nMISMATCH: ${emitted} json files for ${files.length} family files`);
-  process.exit(1);
+function main() {
+  const families = collectExtendedSources();
+  const catalog = planExtendedCatalog(families);
+  const output = "public/sources";
+  mkdirSync(output, { recursive: true });
+  const stale = readdirSync(output).filter((file) => file.endsWith(".json") && !families.has(file.slice(0, -5)));
+  if (stale.length) throw new Error(`Remove stale source JSON: ${stale.join(", ")}`);
+
+  for (const [filename, content] of catalog.generated) writeFileSync(filename, content, "utf8");
+
+  let bytes = 0;
+  for (const [id, family] of families) {
+    const json = JSON.stringify(family.payload);
+    writeFileSync(join(output, `${id}.json`), json, "utf8");
+    bytes += Buffer.byteLength(json);
+  }
+  console.log(`Generated catalog metadata and ${catalog.count} clipboard sources across ${families.size} families (${(bytes / 1024 ** 2).toFixed(2)} MiB).`);
 }
 
-console.log("\nEXTENDED SOURCES OK");
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) main();

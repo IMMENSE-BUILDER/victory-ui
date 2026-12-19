@@ -1,6 +1,6 @@
 # Extended library
 
-Five hundred components in forty-nine families, written for this project and kept
+One thousand specimens across six chapters, written for this project and kept
 out of `components/base` on purpose: base is Victory UI's shipped surface, this is a
 separate library that can grow, be pruned, or be promoted one family at a time.
 
@@ -11,18 +11,19 @@ its real components, not pictures.
 
 Six chapters keep the index short at this size:
 
-| Chapter | Families | Components | Territory |
-|---|---:|---:|---|
-| Foundations | 11 | 94 | Inputs, selection, forms, time, onboarding, feedback, errors, navigation, mobile, surfaces, structure |
-| Data | 4 | 33 | Data display, tables, charts, analytics |
-| Media | 6 | 61 | Media, music, content, news, creator, editor |
-| Workspace | 6 | 66 | Files, inbox, support, collaboration, AI, automation |
-| Business | 10 | 102 | Commerce, finance, billing, crypto, food, social, security, system, devtools, devices |
-| Domains | 12 | 144 | Health, fitness, games, learning, travel, weather, maps, logistics, recruiting, real estate, legal, public services |
+| Chapter | Territory |
+|---|---|
+| Foundations | Input, forms, accessible interactions, motion, navigation and recovery |
+| Data | Display, tables, charts, ingestion, quality, exports and analysis |
+| Media | Content, editing, sound, film and production workflows |
+| Workspace | Collaboration, project delivery, agent runs, evaluations and governance |
+| Business | Commerce, finance, sales, compliance and operational workflows |
+| Domains | Health, travel, learning, culture, making and other domain-specific UIs |
 
-`index.ts` aggregates every `*_SECTION` into `EXTENDED_SECTIONS`, derives
-`EXTENDED_COUNT`, and declares the six `EXTENDED_CHAPTERS`. The page never
-hardcodes a total.
+`chapters.json` is the family-to-chapter assignment. The generator derives pure
+search metadata, verified totals, and a separate module import per live family.
+The browse page renders the metadata immediately and downloads a family's live
+previews only when it opens; search and chapter counts use the same records.
 
 ## Conventions
 
@@ -41,7 +42,7 @@ Every specimen follows the base set's rules:
   stand-ins.
 - Interactive specimens carry real state: menus open, fields accept input,
   progress reflects the action, and every animation respects reduced motion.
-- A family is one file, twelve entries, one `*_SECTION` export. Normal demos fit
+- A family is one file, at most twelve distinct entries, one `*_SECTION` export. Normal demos fit
   a 320px measure; `wide: true` spans two columns for genuinely wider content.
 
 ## Adding a specimen
@@ -50,41 +51,41 @@ Every specimen follows the base set's rules:
 2. Add an entry to that file's `*_SECTION.entries`:
    `{ name, description, Demo, wide? }`. `wide` spans two grid columns — use it
    for anything wider than ~330px so the three-column grid keeps full rows.
-3. Nothing else: the page reads `EXTENDED_SECTIONS`.
+3. Run `npm run sources:extended` and commit the generated changes.
 
 ## Adding a family
 
-Create the file with its `*_SECTION` export, import it in `index.ts`, push it onto
-`EXTENDED_SECTIONS`, and add its id to one of `EXTENDED_CHAPTERS`. The chapter
-pills, family index and count follow.
+Create the file with its `*_SECTION` export, assign its id to one chapter in
+`chapters.json`, then run `npm run sources:extended`. Do not hand-edit generated
+metadata or import maps. The chapter pills, preview loader and count follow.
 
 ## Verify
 
 ```bash
-npx tsc --noEmit --incremental false
-node scripts/check-extended.mjs
+npm run typecheck
+npm run check:extended
+npm run check:sources
 ```
 
-The checker proves every section is imported and mounted, every entry name and
-section id is unique, every `Demo` is defined, and every section belongs to
-exactly one chapter. It exits non-zero if any check fails or the total is not 500.
-
-`GOAL-500.md` is the build contract and the record of how the library reached
-this size.
+The catalog checker requires a unique name for each specimen, a distinct demo
+registration within each family, exactly one chapter per family, and metadata
+and loaders in sync with the original live sources. It fails if the total is
+not 1,000. See [the current milestone](GOAL-1000.md) and the [first 500](GOAL-500.md).
 
 ## Copying a component
 
 Every specimen carries a small **Copy code** button in its top corner. It copies
-that component's own source, verbatim, prefixed with the family file's preamble
-(imports and shared helpers) so the snippet runs on its own. No component source
-is modified to make this work.
+the original component declaration together with the imports and same-file
+declarations it uses. External packages and imported Victory UI files are not
+bundled into the snippet; follow [the consumer setup](../../README.md#use-components-in-another-project).
 
-- scripts/generate-extended-sources.mjs writes one public/sources/<id>.json
-  per family: { preamble, entries: { \"Entry Name\": \"...\" } }.
-- It runs automatically as prebuild, or on demand with
-  `npm run sources:extended`.
-- `components/application/library/copy-source-button.tsx` fetches a family's
-  JSON the first time one of its buttons is used, then caches it in memory, so
-  the page never ships 500 copies of source up front.
-- A family's JSON is generated from the file on disk; if a component is edited,
-  rerun the generator (or build) to refresh what the button copies.
+- `scripts/generate-extended-sources.mjs` reads the TypeScript syntax tree and
+  follows each demo's references to their declarations. Same-file declarations
+  retain their original order and text. Keep required module setup in explicit
+  imports or in declarations the demo references, not standalone mutations.
+- `public/sources/<id>.json` holds a family preamble and its per-entry source.
+  The button fetches and caches it on the first copy, not when the library loads.
+- After editing a family, run `npm run sources:extended` and commit the refreshed
+  JSON, index, count module and loader map. Prebuild also regenerates them. `npm run check:sources` rejects stale output
+  and compiles the exact clipboard text for each entry as a separate TSX module,
+  with the documented Victory UI dependencies and imports available.
